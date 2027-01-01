@@ -1,0 +1,382 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXORA AI</title>
+
+<style>
+:root {
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --text: #202123;
+  --border: #dddddd;
+  --accent: #10a37f;
+}
+
+body.dark {
+  --bg: #212121;
+  --panel: #171717;
+  --text: #ffffff;
+  --border: #393939;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app {
+  display: flex;
+  height: 100dvh;
+}
+
+.sidebar {
+  width: 250px;
+  padding: 15px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+
+.logo {
+  color: var(--accent);
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+
+button {
+  cursor: pointer;
+}
+
+.side-btn {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 10px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  text-align: left;
+}
+
+.history-title {
+  margin-top: 20px;
+  font-size: 12px;
+  color: gray;
+}
+
+#history {
+  margin-top: 10px;
+}
+
+.history-item {
+  padding: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+
+.history-item:hover {
+  background: var(--bg);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  padding: 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+#chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 12px;
+}
+
+.welcome {
+  text-align: center;
+  margin: 12vh auto;
+  max-width: 550px;
+}
+
+.welcome h1 {
+  font-size: 32px;
+}
+
+.message {
+  max-width: 800px;
+  margin: 15px auto;
+  padding: 15px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.input-area {
+  padding: 15px;
+}
+
+.input-box {
+  max-width: 800px;
+  margin: auto;
+  display: flex;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px;
+}
+
+#question {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+}
+
+#sendButton {
+  background: var(--accent);
+  color: white;
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 18px;
+}
+
+.copy-btn {
+  display: block;
+  margin-top: 10px;
+  padding: 7px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.note {
+  text-align: center;
+  color: gray;
+  font-size: 11px;
+  margin-top: 10px;
+}
+
+@media(max-width:650px) {
+  .sidebar { width: 65px; padding: 8px 5px; }
+  .logo { font-size: 12px; }
+  .side-btn { font-size: 11px; padding: 9px 3px; text-align: center; }
+  .side-btn span, .history-title, #history { display: none; }
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<aside class="sidebar">
+  <div class="logo">NEXORA</div>
+  <button class="side-btn" onclick="newChat()">＋ <span>New Chat</span></button>
+  <button class="side-btn" onclick="toggleTheme()">◐ <span>Dark / Light</span></button>
+  <div class="history-title">CHAT HISTORY</div>
+  <div id="history"></div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <strong>NEXORA AI</strong>
+  </header>
+
+  <section id="chat">
+    <div class="welcome" id="welcome">
+      <h1>Hello, I'm NEXORA</h1>
+      <p>Your Intelligent AI Assistant</p>
+      <p>नमस्ते! मैं आपकी पढ़ाई, गणित, GK और Coding में मदद कर सकता हूँ।</p>
+    </div>
+  </section>
+
+  <footer class="input-area">
+    <div class="input-box">
+      <textarea id="question" rows="1" placeholder="Message NEXORA..."></textarea>
+      <button id="sendButton" onclick="sendMessage()">➤</button>
+    </div>
+    <div class="note">NEXORA AI can make mistakes. Check important information.</div>
+  </footer>
+</main>
+</div>
+
+<script>
+const API_URL = "https://nexora-ai-gbwi.onrender.com/api/chat";
+
+const input = document.getElementById("question");
+const chat = document.getElementById("chat");
+const sendButton = document.getElementById("sendButton");
+const historyBox = document.getElementById("history");
+
+let conversations = JSON.parse(localStorage.getItem("nexora_chats") || "[]");
+let currentConversation = [];
+let currentChatIndex = -1;
+
+function saveAllChats() {
+  localStorage.setItem("nexora_chats", JSON.stringify(conversations));
+}
+
+function renderHistory() {
+  historyBox.innerHTML = "";
+
+  conversations.forEach((entry, index) => {
+    const item = document.createElement("div");
+    item.className = "history-item";
+    item.textContent = entry.title || "New Chat";
+    item.onclick = () => loadConversation(index);
+    historyBox.appendChild(item);
+  });
+}
+
+function saveCurrentChat() {
+  if (!currentConversation.length) return;
+
+  const title = currentConversation[0].content.slice(0, 35);
+
+  if (currentChatIndex === -1) {
+    conversations.unshift({
+      title,
+      messages: [...currentConversation]
+    });
+    currentChatIndex = 0;
+  } else {
+    conversations[currentChatIndex].messages = [...currentConversation];
+    conversations[currentChatIndex].title = title;
+  }
+
+  saveAllChats();
+  renderHistory();
+}
+
+async function sendMessage() {
+  const question = input.value.trim();
+
+  if (!question || sendButton.disabled) return;
+
+  const welcome = document.getElementById("welcome");
+  if (welcome) welcome.remove();
+
+  const user = document.createElement("div");
+  user.className = "message";
+  user.textContent = "You: " + question;
+  chat.appendChild(user);
+
+  currentConversation.push({role:"user", content:question});
+  input.value = "";
+
+  const bot = document.createElement("div");
+  bot.className = "message";
+  bot.textContent = "NEXORA जवाब तैयार कर रहा है...";
+  chat.appendChild(bot);
+
+  sendButton.disabled = true;
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({message:question})
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) throw new Error(data.error || "Server Error");
+
+    bot.textContent = "NEXORA: " + data.reply;
+
+    currentConversation.push({
+      role:"assistant",
+      content:data.reply
+    });
+
+    const copy = document.createElement("button");
+    copy.className = "copy-btn";
+    copy.textContent = "Copy Answer";
+
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(data.reply);
+        copy.textContent = "Copied!";
+      } catch {
+        copy.textContent = "Copy unavailable";
+      }
+    };
+
+    bot.appendChild(copy);
+    saveCurrentChat();
+
+  } catch(error) {
+    bot.textContent = "NEXORA से जवाब नहीं मिल पाया। कृपया दोबारा कोशिश करें।";
+    console.error(error);
+  } finally {
+    sendButton.disabled = false;
+    chat.scrollTop = chat.scrollHeight;
+  }
+}
+
+function loadConversation(index) {
+  currentChatIndex = index;
+  currentConversation = [...conversations[index].messages];
+  chat.innerHTML = "";
+
+  currentConversation.forEach(message => {
+    const box = document.createElement("div");
+    box.className = "message";
+    box.textContent =
+      (message.role === "user" ? "You: " : "NEXORA: ") + message.content;
+    chat.appendChild(box);
+  });
+}
+
+function newChat() {
+  saveCurrentChat();
+  currentConversation = [];
+  currentChatIndex = -1;
+
+  chat.innerHTML = `
+    <div class="welcome" id="welcome">
+      <h1>Hello, I'm NEXORA</h1>
+      <p>Your Intelligent AI Assistant</p>
+      <p>नमस्ते! मैं आपकी पढ़ाई, गणित, GK और Coding में मदद कर सकता हूँ।</p>
+    </div>
+  `;
+
+  input.value = "";
+}
+
+function toggleTheme() {
+  document.body.classList.toggle("dark");
+}
+
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+renderHistory();
+</script>
+</body>
+</html>
